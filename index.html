@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canned messages</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="bar" role="toolbar" aria-label="Toolbar">
+  <div class="group mode-group">
+    <div id="mode" role="radiogroup" aria-label="Mode">
+      <button data-mode="use" role="radio" aria-checked="true" title="Use: click a message to copy it. Messages can't be changed.">
+        <svg viewBox="0 0 24 24"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg><span>Use</span>
+      </button>
+      <button data-mode="edit" role="radio" aria-checked="false" title="Edit: write, format and arrange messages.">
+        <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg><span>Edit</span>
+      </button>
+    </div>
+  </div>
+  <div class="group edit-only">
+    <button data-cmd="bold" title="Bold (Ctrl+B)" aria-label="Bold"><b>B</b></button>
+    <button data-cmd="italic" title="Italic (Ctrl+I)" aria-label="Italic"><i>I</i></button>
+    <button data-cmd="underline" title="Underline (Ctrl+U)" aria-label="Underline"><u>U</u></button>
+    <button data-cmd="strikeThrough" title="Strikethrough" aria-label="Strikethrough"><s>S</s></button>
+  </div>
+  <div class="group edit-only">
+    <select id="fontSize" title="Font size" aria-label="Font size">
+      <option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>16</option>
+      <option>18</option><option>20</option><option>24</option><option>28</option><option>32</option>
+    </select>
+  </div>
+  <div class="group edit-only">
+    <button id="fill" title="Cell fill color" aria-label="Fill color" aria-haspopup="true">
+      <span id="fillSwatch"></span>
+      <svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg>
+    </button>
+  </div>
+  <div class="group edit-only">
+    <button data-fmt="align" data-val="left" title="Align left" aria-label="Align left"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 10h10M4 14h16M4 18h10"/></svg></button>
+    <button data-fmt="align" data-val="center" title="Center" aria-label="Center"><svg viewBox="0 0 24 24"><path d="M4 6h16M7 10h10M4 14h16M7 18h10"/></svg></button>
+    <button data-fmt="align" data-val="right" title="Align right" aria-label="Align right"><svg viewBox="0 0 24 24"><path d="M4 6h16M10 10h10M4 14h16M10 18h10"/></svg></button>
+  </div>
+  <div class="group edit-only">
+    <button data-fmt="valign" data-val="top" title="Top" aria-label="Align top"><svg viewBox="0 0 24 24"><path d="M4 4h16M12 20V9M8 12l4-4 4 4"/></svg></button>
+    <button data-fmt="valign" data-val="middle" title="Middle" aria-label="Align middle"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 3v5M9 6l3 3 3-3M12 21v-5M9 18l3-3 3 3"/></svg></button>
+    <button data-fmt="valign" data-val="bottom" title="Bottom" aria-label="Align bottom"><svg viewBox="0 0 24 24"><path d="M4 20h16M12 4v11M8 12l4 4 4-4"/></svg></button>
+  </div>
+  <div class="group edit-only">
+    <button id="merge" class="text" title="Merge the selected cells (select them with Shift+click or Shift+arrows)">
+      <svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM7 12h10M9 10l-2 2 2 2M15 10l2 2-2 2"/></svg><span>Merge cells</span>
+    </button>
+  </div>
+  <button id="help" title="Quick guide: what you can do" aria-label="Quick guide" aria-haspopup="dialog">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>
+  </button>
+  <button id="theme" title="Switch light/dark theme" aria-label="Switch light/dark theme">
+    <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+    <svg class="sun" viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+  </button>
+  <button id="save" class="clean" title="Save to data.js (Ctrl+S). Shift+click: choose another file">
+    <svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/></svg><span id="saveLabel">Saved</span>
+  </button>
+</div>
+<div id="palette" role="menu" hidden>
+  <button data-bg="" class="none" title="No fill" aria-label="No fill"></button>
+  <button data-bg="#f1f3f5" style="--c:var(--fill-gray)" title="Gray" aria-label="Gray"></button>
+  <button data-bg="#fde2e1" style="--c:var(--fill-red)" title="Red" aria-label="Red"></button>
+  <button data-bg="#fdebd3" style="--c:var(--fill-orange)" title="Orange" aria-label="Orange"></button>
+  <button data-bg="#fff4c2" style="--c:var(--fill-yellow)" title="Yellow" aria-label="Yellow"></button>
+  <button data-bg="#e3f4dc" style="--c:var(--fill-green)" title="Green" aria-label="Green"></button>
+  <button data-bg="#d9f0ef" style="--c:var(--fill-teal)" title="Teal" aria-label="Teal"></button>
+  <button data-bg="#dbe9fb" style="--c:var(--fill-blue)" title="Blue" aria-label="Blue"></button>
+  <button data-bg="#e8e1f7" style="--c:var(--fill-violet)" title="Violet" aria-label="Violet"></button>
+  <button data-bg="#f6dfee" style="--c:var(--fill-pink)" title="Pink" aria-label="Pink"></button>
+</div>
+<div id="grid">
+  <div id="colhead"><div id="corner"></div><div id="colpool"></div></div>
+  <div id="rowhead"></div>
+  <div id="cells"><div id="linepool"></div><div id="cellpool"></div><div id="range" hidden></div><div id="editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Cell"></div><div id="flash"></div></div>
+</div>
+<!-- Compact view for narrow windows: the same messages as a read-only list -->
+<div id="list" role="list" aria-label="Messages: click one to copy it"></div>
+<div id="menu" role="menu" hidden>
+  <button role="menuitem" data-act="edit">Edit <kbd>F2</kbd></button>
+  <button role="menuitem" data-act="copy">Copy <kbd>Ctrl+C</kbd></button>
+  <button role="menuitem" data-act="paste">Paste <kbd>Ctrl+V</kbd></button>
+  <button role="menuitem" data-act="clear">Clear contents <kbd>Del</kbd></button>
+  <hr>
+  <button role="menuitem" data-act="merge" id="menuMerge">Merge cells</button>
+  <hr>
+  <button role="menuitem" data-act="insRow">Insert row above</button>
+  <button role="menuitem" data-act="insCol">Insert column left</button>
+  <button role="menuitem" data-act="delRow">Delete row</button>
+  <button role="menuitem" data-act="delCol">Delete column</button>
+  <hr>
+  <button role="menuitem" data-act="resetSize">Reset size</button>
+</div>
+<div id="toast" role="status"></div>
+
+<!-- Quick guide: one slide per feature, each with a looping CSS demo -->
+<dialog id="guide" aria-labelledby="guideTitle">
+  <div class="g-wrap">
+    <header>
+      <strong id="guideTitle">Quick guide</strong>
+      <span id="guideStep"></span>
+      <form method="dialog"><button class="g-x" aria-label="Close guide" title="Close (Esc)">×</button></form>
+    </header>
+
+    <section class="slide">
+      <div class="demo d1" aria-hidden="true">
+        <div class="mini">
+          <div>Hi! Thanks for contacting IT Support</div><div>Can you send a screenshot?</div><div>Hours: Mon–Fri, 9–6</div>
+          <div>Checking it now 👀</div><div>Please restart your PC</div><div>Escalated to Level 2</div>
+          <div>Password reset sent</div><div>Anything else I can help with?</div><div>Closing this ticket ✓</div>
+        </div>
+        <div class="hit"><span class="badge">Copied ✓</span></div>
+        <svg class="ptr" viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-3 6z"/></svg>
+      </div>
+      <h3>One click, copied</h3>
+      <p>Click a message and it's copied to the clipboard, formatting included. The cell flashes <strong>Copied ✓</strong> so you know it worked. Paste it in the chat or the ticket.</p>
+    </section>
+
+    <section class="slide" hidden>
+      <div class="demo dn" aria-hidden="true">
+        <div class="sheet">
+          <div class="r h"><b></b><b>A</b><b>B</b><b>C</b><b>D</b><b>E</b></div>
+          <div class="r"><b>1</b><span>Greeting</span><span>Troubleshoot</span><span>Escalate</span><span>Close</span><span></span></div>
+          <div class="r"><b>2</b><span>Hi there!</span><span>Restart your PC</span><span>Sent to L2</span><span>Solved ✓</span><span></span></div>
+          <div class="r"><b>3</b><span>Thanks for waiting</span><span>Clear the cache</span><span>Ticket assigned</span><span>Bye!</span><span></span></div>
+          <div class="r"><b>4</b><span></span><span>Try incognito</span><span>ETA: 24 h</span><span></span><span></span></div>
+          <div class="r"><b>5</b><span></span><span></span><span></span><span></span><span></span></div>
+          <div class="r"><b>6</b><span></span><span></span><span></span><span></span><span></span></div>
+          <div class="cur"></div>
+        </div>
+        <i class="vbar"></i><i class="hbar"></i>
+        <div class="keys"><kbd class="k1">Click</kbd><kbd class="k2">→</kbd><kbd class="k3">↓</kbd><kbd class="k4">Scroll</kbd></div>
+        <svg class="ptr" viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-3 6z"/></svg>
+      </div>
+      <h3>Getting around</h3>
+      <p>Click any cell to select it (that copies it too). Move with the arrow keys, <kbd>Tab</kbd> and <kbd>Enter</kbd>. Scroll with the mouse wheel or the scrollbars, or drag the grid.</p>
+    </section>
+
+    <section class="slide" hidden>
+      <div class="demo dm" aria-hidden="true">
+        <div class="tb"><span class="seg"><i class="thumb"></i><em>Use</em><em>Edit</em></span><span class="fmtg"><b>B</b><i>I</i><u>U</u></span></div>
+        <div class="cell"><span>Please restart your PC<i class="caret"></i></span></div>
+        <div class="lock">🔒 Read-only in Use mode</div>
+        <div class="keys"><kbd class="k1">Typing…</kbd></div>
+        <svg class="ptr" viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-3 6z"/></svg>
+      </div>
+      <h3>Use and Edit modes</h3>
+      <p><strong>Use</strong> is read-only, so a stray keystroke can't overwrite a template. Switch to <strong>Edit</strong> to write, format and arrange messages. In a narrow window the app becomes a compact list for quick copying.</p>
+    </section>
+
+    <section class="slide" hidden>
+      <div class="demo d2" aria-hidden="true">
+        <div class="mini">
+          <div>Hi there!</div><div>Can you send a screenshot?</div><div>Escalated to Level 2</div>
+          <div>Thanks for waiting</div><div class="later">Hi! Thanks for reaching out to IT Support</div><div>Closing this ticket ✓</div>
+        </div>
+        <div class="ed"><span class="l1">Hi! Thanks for reaching</span><span class="l2">out to IT Support 🙂</span></div>
+        <div class="keys"><kbd class="k1">Double-click</kbd><kbd class="k2">Alt+Enter</kbd><kbd class="k3">Enter</kbd></div>
+        <svg class="ptr" viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-3 6z"/></svg>
+      </div>
+      <h3>Edit a message</h3>
+      <p>In Edit mode, double-click, press <kbd>F2</kbd> or just start typing. <kbd>Alt+Enter</kbd> adds a line break, <kbd>Enter</kbd> saves and <kbd>Esc</kbd> cancels.</p>
+    </section>
+
+    <section class="slide" hidden>
+      <div class="demo d3" aria-hidden="true">
+        <div class="tb"><span class="b1"><b>B</b></span><span class="b2"><i></i></span><span class="b3"><svg viewBox="0 0 24 24"><path d="M4 6h16M7 10h10M4 14h16M7 18h10"/></svg></span></div>
+        <div class="cell"><span>⚠ Outage: email is down</span></div>
+        <svg class="ptr" viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-3 6z"/></svg>
+      </div>
+      <h3>Format it</h3>
+      <p>Bold, italic, underline, strikethrough, font size, fill color and alignment, all from the toolbar. Handy to flag urgent or ticket-only messages. Also <kbd>Ctrl+B</kbd> <kbd>Ctrl+I</kbd> <kbd>Ctrl+U</kbd>.</p>
+    </section>
+
+    <section class="slide" hidden>
+      <div class="demo d4" aria-hidden="true">
+        <div class="tb"><span class="merge">Merge cells</span></div>
+        <div class="row"><span>Escalation procedure</span><i class="v1"></i><i class="v2"></i></div>
+        <div class="selbox"></div>
+        <kbd class="chip">Shift+click</kbd>
+        <svg class="ptr" viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-3 6z"/></svg>
+      </div>
+      <h3>Merge cells</h3>
+      <p>Select several cells with <kbd>Shift+click</kbd> or <kbd>Shift+arrows</kbd> and press <strong>Merge cells</strong>. Press it again to split them. Great for section titles.</p>
+    </section>
+
+    <section class="slide" hidden>
+      <div class="demo d6" aria-hidden="true">
+        <div class="rows">
+          <div class="r r1"><span>Hi there!</span><span>Thanks for waiting</span><span>Have a great day</span></div>
+          <div class="r new"><span></span><span></span><span></span></div>
+          <div class="r r2"><span>Restart your PC</span><span>Clear the cache</span><span>Try another browser</span></div>
+          <div class="r r3"><span>Escalated to L2</span><span>Ticket assigned</span><span>Closing ticket ✓</span></div>
+        </div>
+        <div class="cmenu"><span>Copy</span><span>Paste</span><span class="pick">Insert row above</span><span>Delete row</span></div>
+        <kbd class="chip">Right-click</kbd>
+        <svg class="ptr" viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-3 6z"/></svg>
+      </div>
+      <h3>Right-click menu</h3>
+      <p>In Edit mode, right-click to insert or delete rows and columns, copy, paste or clear. Drag the edge of a header to resize a column or row.</p>
+    </section>
+
+    <section class="slide" hidden>
+      <div class="demo d7" aria-hidden="true">
+        <div class="sv"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/></svg><span class="s1">Save</span><span class="s2">Saving…</span><span class="s3">Saved</span></div>
+        <kbd class="chip">Ctrl+S</kbd>
+        <div class="file">📄 data.js <em>✓</em></div>
+      </div>
+      <h3>Save your changes</h3>
+      <p>The button turns green when there are unsaved changes. <kbd>Ctrl+S</kbd> saves to <code>data.js</code>; <kbd>Shift+click</kbd> picks another file.</p>
+    </section>
+
+    <footer>
+      <button id="guidePrev" type="button">Back</button>
+      <div class="dots"></div>
+      <button id="guideNext" type="button" class="primary" autofocus>Next</button>
+    </footer>
+  </div>
+</dialog>
+<!-- data.js is written by the Save button; missing on first run, which is fine -->
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
