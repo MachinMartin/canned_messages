@@ -147,6 +147,7 @@ const undoStack = [], redoStack = [], HISTORY = 100;
 const snapshot = () => JSON.stringify({ data, fmt, merges, sizes });
 // Call right before changing the sheet. snap: a state taken earlier, for a change made over time (a resize drag).
 function record(snap = snapshot()) {
+  if (clip?.cut && !pasting) clearClip(); // any other change cancels a pending cut, as in a spreadsheet
   if (undoStack.at(-1) === snap) return; // the last step changed nothing
   undoStack.push(snap);
   if (undoStack.length > HISTORY) undoStack.shift();
@@ -158,6 +159,7 @@ function restore(from, to) {
   if (editing) reselect(); // commits the cell being edited, which is then the first step undone
   if (!from.length) return toast(from === undoStack ? 'Nothing to undo' : 'Nothing to redo');
   to.push(snapshot());
+  if (clip?.cut) clearClip(); // its cells may have moved
   const s = JSON.parse(from.pop());
   for (const [obj, src] of [[data, s.data], [fmt, s.fmt], [sizes.rows, s.sizes.rows], [sizes.cols, s.sizes.cols]]) {
     for (const k in obj) delete obj[k]; // in place: R.s and C.s point at sizes.rows and sizes.cols
@@ -338,6 +340,7 @@ function placeEditor() {
   $('range').hidden = single || !!cover[key(cur.r, cur.c)] && sameRange(cover[key(cur.r, cur.c)], sel);
   const s = box(sel.r0, sel.c0), e = box(sel.r1, sel.c1);
   $('range').style.cssText = `transform:translate(${s.x - 1}px,${s.y - 1}px);width:${e.x + e.w - s.x + 1}px;height:${e.y + e.h - s.y + 1}px`;
+  markClip(); // rows and columns may have been resized
 }
 
 // Reflects the current cell's format in the toolbar.
@@ -500,7 +503,7 @@ function copyHtml(html, el) {
     'text/html': new Blob([html], { type: 'text/html' }),
     'text/plain': new Blob([plainText(html)], { type: 'text/plain' }),
   });
-  navigator.clipboard.write([item]).then(() => flash(el), () => toast("Couldn't copy"));
+  navigator.clipboard.write([item]).then(() => { autoCopied = norm(plainText(html)); flash(el); }, () => toast("Couldn't copy"));
 }
 const copyCell = () => copyHtml(data[key(cur.r, cur.c)]);
 
@@ -508,6 +511,93 @@ function pasteCell(html) {
   if (blocked()) return;
   setCell(cur.r, cur.c, sanitize(html));
   reselect();
+}
+
+// ---- Cut, copy and paste of a block of cells inside the sheet: content, format and merges ----
+// clip: what Ctrl+C / Ctrl+X took. A cut is a move: its cells are cleared only when it is pasted.
+// autoCopied: what a click put on the clipboard; pasting still means the clip, not that cell.
+let clip = null, autoCopied = null, pasting = false;
+const norm = text => (text || '').replace(/\r\n/g, '\n');
+const inside = (m, a) => m.r0 >= a.r0 && m.c0 >= a.c0 && m.r1 <= a.r1 && m.c1 <= a.c1;
+
+function buildClip(cut) {
+  const s = { ...sel }, cells = {}, fmts = {}, lines = [];
+  for (let r = s.r0; r <= s.r1; r++) {
+    const row = [];
+    for (let c = s.c0; c <= s.c1; c++) {
+      const k = key(r, c), rel = key(r - s.r0, c - s.c0);
+      if (data[k]) cells[rel] = data[k];
+      if (fmt[k]) fmts[rel] = { ...fmt[k] };
+      row.push(plainText(data[k] || ''));
+    }
+    lines.push(row.join('\t'));
+  }
+  // One cell (or one merge) goes to other apps with its formatting; a block as plain text, tab between columns.
+  const one = s.r0 === s.r1 && s.c0 === s.c1 || sameRange(cover[key(s.r0, s.c0)] || {}, s);
+  const html = one ? data[key(s.r0, s.c0)] || '' : '';
+  const text = one ? plainText(html) : lines.join('\n');
+  const ms = merges.filter(m => intersects(m, s)).map(m => ({ r0: m.r0 - s.r0, c0: m.c0 - s.c0, r1: m.r1 - s.r0, c1: m.c1 - s.c0 }));
+  return { s, rows: s.r1 - s.r0 + 1, cols: s.c1 - s.c0 + 1, cells, fmts, merges: ms, cut, html, text, one };
+}
+// In Use mode only the clipboard gets it: there is nowhere to paste.
+function takeClip(cut) {
+  const c = buildClip(cut);
+  if (!readOnly()) {
+    clip = { ...c, text: norm(c.text) };
+    markClip();
+  }
+  return c;
+}
+function clearClip() {
+  clip = null;
+  markClip();
+}
+// The dashed frame around what was cut or copied.
+function markClip() {
+  const m = $('clipmark');
+  m.hidden = !clip;
+  if (!clip) return;
+  const a = box(clip.s.r0, clip.s.c0), b = box(clip.s.r1, clip.s.c1);
+  m.style.cssText = `transform:translate(${a.x - 1}px,${a.y - 1}px);width:${b.x + b.w - a.x + 1}px;height:${b.y + b.h - a.y + 1}px`;
+}
+
+// For the menu, which has no clipboard event to write to.
+function copySel(cut) {
+  if (cut && blocked()) return;
+  const c = takeClip(cut), parts = { 'text/plain': new Blob([c.text], { type: 'text/plain' }) };
+  if (c.html) parts['text/html'] = new Blob([c.html], { type: 'text/html' });
+  navigator.clipboard.write([new ClipboardItem(parts)]).then(() => { if (c.one && !cut && c.html) flash(); }, () => toast("Couldn't copy"));
+}
+
+// The clipboard still holds what the app put there: pastes the clip. Otherwise another app's copy, into one cell.
+function pasteFrom(html, text) {
+  text = norm(text);
+  if (clip && (text === clip.text || text === autoCopied)) return pasteClip();
+  pasteCell(html || escapeHtml(text));
+}
+
+// Pastes the clip with its top-left corner on the active cell, keeping its shape.
+function pasteClip() {
+  if (blocked()) return;
+  const { s, rows, cols, cut } = clip;
+  const at = { r0: cur.r, c0: cur.c, r1: cur.r + rows - 1, c1: cur.c + cols - 1 };
+  const keep = merges.filter(m => !(cut && inside(m, s))); // a cut takes its merges along
+  if (keep.some(m => intersects(m, at) && !inside(m, at))) return toast("Can't paste over part of a merged cell");
+  pasting = true;
+  record();
+  pasting = false;
+  if (cut) for (const k of keysIn(s)) delete data[k], delete fmt[k];
+  for (const k of keysIn(at)) delete data[k], delete fmt[k];
+  const to = rel => { const [r, c] = rel.split(',').map(Number); return key(r + at.r0, c + at.c0); };
+  for (const [rel, html] of Object.entries(clip.cells)) data[to(rel)] = html;
+  for (const [rel, f] of Object.entries(clip.fmts)) fmt[to(rel)] = { ...f };
+  merges = keep.filter(m => !intersects(m, at))
+    .concat(clip.merges.map(m => ({ r0: m.r0 + at.r0, c0: m.c0 + at.c0, r1: m.r1 + at.r0, c1: m.c1 + at.c0 })));
+  rebuildCover();
+  markDirty();
+  if (cut) clearClip(); // a move happens once; a copy can be pasted again
+  select(at.r0, at.c0);
+  if (rows > 1 || cols > 1) select(at.r1, at.c1, true);
 }
 
 // Inserts (delta 1) or deletes (delta -1) a row (axis 0) or column (axis 1), moving content, format, sizes and merges.
@@ -548,13 +638,13 @@ const okToDelete = (axis, i, label) =>
 
 const ACTIONS = {
   edit: editCurrent,
-  copy: copyCell,
+  cut: () => copySel(true),
+  copy: () => copySel(false),
   paste: async () => {
     try {
       const [item] = await navigator.clipboard.read();
-      pasteCell(item.types.includes('text/html')
-        ? await (await item.getType('text/html')).text()
-        : escapeHtml(await (await item.getType('text/plain')).text()));
+      const get = async type => item.types.includes(type) ? (await item.getType(type)).text() : '';
+      pasteFrom(await get('text/html'), await get('text/plain'));
     } catch {
       toast("Couldn't read the clipboard");
     }
@@ -626,25 +716,31 @@ editor.addEventListener('keydown', e => {
   } else if (k === 'Delete' || k === 'Backspace') {
     e.preventDefault();
     ACTIONS.clear();
+  } else if (k === 'Escape') {
+    clearClip(); // drops what was cut or copied
   } else if (k.length === 1 && !ctrl && !e.altKey) startEdit(''); // the key itself is then typed
 });
 
 // Anything else that changes the text (IME, drop) starts editing with it.
 editor.addEventListener('input', () => { if (!editing) startEdit(); });
 editor.addEventListener('beforeinput', e => { if (readOnly()) e.preventDefault(); }); // typing, drop, IME
-editor.addEventListener('copy', e => {
+// Ctrl+C / Ctrl+X on the selection (while editing, they work on the text as usual).
+function onCopy(e, cut) {
   if (editing) return;
   e.preventDefault();
-  const html = data[key(cur.r, cur.c)] || '';
-  e.clipboardData.setData('text/html', html);
-  e.clipboardData.setData('text/plain', plainText(html));
-  if (html) flash();
-});
+  if (cut && blocked()) return;
+  const c = takeClip(cut);
+  if (c.html) e.clipboardData.setData('text/html', c.html);
+  e.clipboardData.setData('text/plain', c.text);
+  if (c.one && c.html && !cut) flash();
+}
+editor.addEventListener('copy', e => onCopy(e, false));
+editor.addEventListener('cut', e => onCopy(e, true));
 editor.addEventListener('paste', e => {
   e.preventDefault();
   const html = e.clipboardData.getData('text/html');
   const text = e.clipboardData.getData('text/plain');
-  if (!editing) return pasteCell(html || escapeHtml(text));
+  if (!editing) return pasteFrom(html, text);
   if (html) document.execCommand('insertHTML', false, sanitize(html));
   else document.execCommand('insertText', false, text);
 });

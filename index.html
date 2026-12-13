@@ -83,12 +83,13 @@
 <div id="grid">
   <div id="colhead"><div id="corner"></div><div id="colpool"></div></div>
   <div id="rowhead"></div>
-  <div id="cells"><div id="linepool"></div><div id="cellpool"></div><div id="range" hidden></div><div id="editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Cell"></div><div id="flash"></div></div>
+  <div id="cells"><div id="linepool"></div><div id="cellpool"></div><div id="range" hidden></div><div id="clipmark" hidden></div><div id="editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Cell"></div><div id="flash"></div></div>
 </div>
 <!-- Compact view for narrow windows: the same messages as a read-only list -->
 <div id="list" role="list" aria-label="Messages: click one to copy it"></div>
 <div id="menu" role="menu" hidden>
   <button role="menuitem" data-act="edit">Edit <kbd>F2</kbd></button>
+  <button role="menuitem" data-act="cut">Cut <kbd>Ctrl+X</kbd></button>
   <button role="menuitem" data-act="copy">Copy <kbd>Ctrl+C</kbd></button>
   <button role="menuitem" data-act="paste">Paste <kbd>Ctrl+V</kbd></button>
   <button role="menuitem" data-act="clear">Clear contents <kbd>Del</kbd></button>
@@ -208,7 +209,7 @@
         <svg class="ptr" viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-3 6z"/></svg>
       </div>
       <h3>Right-click menu</h3>
-      <p>In Edit mode, right-click to insert or delete rows and columns, copy, paste or clear. Drag the edge of a header to resize a column or row.</p>
+      <p>In Edit mode, select cells and press <kbd>Ctrl+X</kbd> or <kbd>Ctrl+C</kbd>, then pick a cell and <kbd>Ctrl+V</kbd> to move or copy the whole block there. Right-click to insert or delete rows and columns.</p>
     </section>
 
     <section class="slide" hidden>

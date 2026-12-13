@@ -112,6 +112,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 #cellpool > div { display: flex; flex-direction: column; padding: 4px 6px; line-height: 1.4; }
 #cellpool > div > div, #editor { white-space: pre-wrap; overflow-wrap: anywhere; }
 #cellpool p, #editor p { margin: 0; }
+#clipmark { position: absolute; top: 0; left: 0; z-index: 1; border: 2px dashed var(--accent); pointer-events: none; } /* cut or copied block */
 #range { position: absolute; top: 0; left: 0; background: var(--range); border: 1px solid var(--accent); pointer-events: none; }
 
 /* Not editing, the editor is an empty frame over the cell; editing, it shows the content. */
