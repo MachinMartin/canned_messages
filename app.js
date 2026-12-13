@@ -142,6 +142,41 @@ function markDirty() {
   saveState('dirty');
 }
 
+// ---- Undo / redo: a snapshot of the sheet taken before each change ----
+const undoStack = [], redoStack = [], HISTORY = 100;
+const snapshot = () => JSON.stringify({ data, fmt, merges, sizes });
+// Call right before changing the sheet. snap: a state taken earlier, for a change made over time (a resize drag).
+function record(snap = snapshot()) {
+  if (undoStack.at(-1) === snap) return; // the last step changed nothing
+  undoStack.push(snap);
+  if (undoStack.length > HISTORY) undoStack.shift();
+  redoStack.length = 0;
+  syncHistory();
+}
+function restore(from, to) {
+  if (blocked()) return;
+  if (editing) reselect(); // commits the cell being edited, which is then the first step undone
+  if (!from.length) return toast(from === undoStack ? 'Nothing to undo' : 'Nothing to redo');
+  to.push(snapshot());
+  const s = JSON.parse(from.pop());
+  for (const [obj, src] of [[data, s.data], [fmt, s.fmt], [sizes.rows, s.sizes.rows], [sizes.cols, s.sizes.cols]]) {
+    for (const k in obj) delete obj[k]; // in place: R.s and C.s point at sizes.rows and sizes.cols
+    Object.assign(obj, src);
+  }
+  merges = s.merges;
+  rebuildCover();
+  markDirty();
+  syncHistory();
+  resize();
+  reselect();
+}
+const undo = () => restore(undoStack, redoStack);
+const redo = () => restore(redoStack, undoStack);
+function syncHistory() {
+  $('undo').disabled = !undoStack.length;
+  $('redo').disabled = !redoStack.length;
+}
+
 // Remembers the chosen file between visits, so Save does not ask again.
 function idb(mode, fn) {
   return new Promise((resolve, reject) => {
@@ -273,13 +308,17 @@ function render() {
 
 // ---- Selection and editing ----
 function setCell(r, c, html) {
+  record();
   if (html) data[key(r, c)] = html;
   else delete data[key(r, c)];
   markDirty();
 }
 
 function commit() {
-  if (editing) setCell(cur.r, cur.c, editor.textContent.trim() ? sanitize(editor.innerHTML) : '');
+  if (editing) {
+    const html = editor.textContent.trim() ? sanitize(editor.innerHTML) : '';
+    if (html !== (data[key(cur.r, cur.c)] || '')) setCell(cur.r, cur.c, html); // no undo step for an edit that changed nothing
+  }
   editing = false;
   editor.classList.remove('editing');
   editor.innerHTML = '';
@@ -400,6 +439,7 @@ function format(cmd) {
 // Cell format: applies to every cell of the selection (a merge keeps it on its top-left cell).
 function setFmt(prop, value) {
   if (blocked()) return;
+  record();
   for (const k of keysIn(sel)) {
     const m = cover[k];
     if (m && k !== key(m.r0, m.c0)) continue;
@@ -417,11 +457,14 @@ function setFmt(prop, value) {
 function toggleMerge() {
   if (blocked()) return;
   const m = cover[key(cur.r, cur.c)];
-  if (m && sameRange(m, sel)) merges = merges.filter(x => x !== m);
-  else {
+  if (m && sameRange(m, sel)) {
+    record();
+    merges = merges.filter(x => x !== m);
+  } else {
     if (sel.r0 === sel.r1 && sel.c0 === sel.c1) return toast('Select several cells with Shift+click or Shift+arrows');
     const lost = keysIn(sel).filter(k => k !== key(sel.r0, sel.c0) && (data[k] || fmt[k]));
-    if (lost.some(k => data[k]) && !confirm('Merging keeps only the content of the top-left cell. Continue?')) return;
+    if (lost.some(k => data[k]) && !confirm('Merging keeps only the content of the top-left cell. Continue? (Ctrl+Z undoes it)')) return;
+    record();
     for (const k of lost) delete data[k], delete fmt[k];
     merges = merges.filter(x => !intersects(x, sel)).concat({ ...sel });
   }
@@ -470,6 +513,7 @@ function pasteCell(html) {
 // Inserts (delta 1) or deletes (delta -1) a row (axis 0) or column (axis 1), moving content, format, sizes and merges.
 function shift(axis, at, delta) {
   if (blocked()) return;
+  record();
   const move = i => (i < at ? i : delta < 0 && i === at ? null : i + delta);
   const remap = (obj, toKey) => {
     const out = {};
@@ -517,6 +561,7 @@ const ACTIONS = {
   },
   clear: () => {
     if (blocked()) return;
+    record();
     for (const k of keysIn(sel)) delete data[k];
     markDirty();
     reselect();
@@ -526,7 +571,7 @@ const ACTIONS = {
   insCol: () => shift(1, cur.c, 1),
   delRow: () => okToDelete(0, cur.r, `row ${cur.r + 1}`) && shift(0, cur.r, -1),
   delCol: () => okToDelete(1, cur.c, `column ${colName(cur.c)}`) && shift(1, cur.c, -1),
-  resetSize: () => { if (blocked()) return; delete sizes.rows[cur.r]; delete sizes.cols[cur.c]; markDirty(); reselect(); },
+  resetSize: () => { if (blocked()) return; record(); delete sizes.rows[cur.r]; delete sizes.cols[cur.c]; markDirty(); reselect(); },
 };
 
 // ---- Keyboard ----
@@ -569,6 +614,9 @@ editor.addEventListener('keydown', e => {
     if (e.shiftKey && k.startsWith('Arrow')) select(ext.r + dr, ext.c + dc, true);
     else if (k === 'Enter' || k === 'Tab') select(...step(dr * back, dc * back));
     else select(...step(dr, dc));
+  } else if (ctrl && ['z', 'y'].includes(k.toLowerCase())) { // while editing, the browser's own text undo works instead
+    e.preventDefault();
+    (k.toLowerCase() === 'y' || e.shiftKey ? redo : undo)();
   } else if (ctrl && SHORTCUTS[k.toLowerCase()]) {
     e.preventDefault();
     format(SHORTCUTS[k.toLowerCase()]);
@@ -608,6 +656,8 @@ $('bar').addEventListener('click', e => {
   if (!b) return;
   if (b.dataset.mode) setMode(b.dataset.mode);
   else if (b.id === 'save') saveFile(e.shiftKey);
+  else if (b.id === 'undo') undo();
+  else if (b.id === 'redo') redo();
   else if (b.id === 'help') openGuide();
   else if (b.id === 'theme') setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
   else if (b.id === 'merge') toggleMerge();
@@ -657,7 +707,7 @@ grid.addEventListener('mousedown', e => {
   e.preventDefault(); // keeps focus on the editor
   const edge = edgeAt(e);
   drag = edge
-    ? { ...edge, x: e.clientX, y: e.clientY, from: size(edge.ax, edge.i) }
+    ? { ...edge, x: e.clientX, y: e.clientY, from: size(edge.ax, edge.i), snap: snapshot() }
     : { x: e.clientX, y: e.clientY, sl: grid.scrollLeft, st: grid.scrollTop, moved: false, onCell: cells.contains(e.target) };
 });
 
@@ -686,7 +736,10 @@ addEventListener('mouseup', e => {
   const d = drag;
   drag = null;
   grid.style.cursor = '';
-  if (d.ax) return markDirty();
+  if (d.ax) {
+    if (size(d.ax, d.i) !== d.from) record(d.snap), markDirty();
+    return;
+  }
   if (d.moved || !d.onCell) return;
   if (e.shiftKey) return select(...cellAt(e), true);
   select(...cellAt(e));

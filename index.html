@@ -19,6 +19,10 @@
     </div>
   </div>
   <div class="group edit-only">
+    <button id="undo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+    <button id="redo" title="Redo (Ctrl+Y)" aria-label="Redo" disabled><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+  </div>
+  <div class="group edit-only">
     <button data-cmd="bold" title="Bold (Ctrl+B)" aria-label="Bold"><b>B</b></button>
     <button data-cmd="italic" title="Italic (Ctrl+I)" aria-label="Italic"><i>I</i></button>
     <button data-cmd="underline" title="Underline (Ctrl+U)" aria-label="Underline"><u>U</u></button>
@@ -164,7 +168,7 @@
         <svg class="ptr" viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-3 6z"/></svg>
       </div>
       <h3>Edit a message</h3>
-      <p>In Edit mode, double-click, press <kbd>F2</kbd> or just start typing. <kbd>Alt+Enter</kbd> adds a line break, <kbd>Enter</kbd> saves and <kbd>Esc</kbd> cancels.</p>
+      <p>In Edit mode, double-click, press <kbd>F2</kbd> or just start typing. <kbd>Alt+Enter</kbd> adds a line break, <kbd>Enter</kbd> saves and <kbd>Esc</kbd> cancels. Made a mistake? <kbd>Ctrl+Z</kbd> undoes any change.</p>
     </section>
 
     <section class="slide" hidden>
