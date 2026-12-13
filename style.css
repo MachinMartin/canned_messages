@@ -23,7 +23,8 @@ body { margin: 0; background: var(--bg); font: 13px system-ui, sans-serif; color
 svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---- Toolbar ---- */
-#bar { position: fixed; top: 0; left: 0; right: 0; height: var(--bar); display: flex; align-items: center; gap: 2px; padding: 0 8px; background: var(--head); border-bottom: 1px solid var(--border); }
+/* Wraps to a second row when it doesn't fit; app.js keeps --bar equal to its real height. */
+#bar { position: fixed; top: 0; left: 0; right: 0; z-index: 4; min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 2px; padding: 6px 8px; background: var(--head); border-bottom: 1px solid var(--border); }
 #bar .group { display: flex; align-items: center; gap: 2px; padding-right: 8px; margin-right: 6px; border-right: 1px solid var(--border); }
 #bar button, #bar select { height: 30px; min-width: 30px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: none; font: inherit; color: inherit; white-space: nowrap; cursor: pointer; }
 #bar button:hover, #bar select:hover { background: var(--hover); }
@@ -31,10 +32,17 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 #bar button.on { background: var(--on); border-color: var(--on-border); }
 #bar button.text { padding: 0 10px; }
 #bar select { padding: 0 4px; border-color: var(--border); background: var(--bg); }
+/* Narrower windows: labels that have an icon go, so the toolbar keeps to one row longer (the tooltip still names them) */
+@media (max-width: 1000px) {
+  #merge span, #saveLabel { display: none; }
+  #bar #save { padding: 0 8px !important; }
+  #bar button.text { padding: 0 6px; }
+  #bar .group { padding-right: 4px; margin-right: 3px; }
+}
 #fill svg { width: 14px; height: 14px; }
 #fillSwatch { width: 18px; height: 18px; border: 1px solid var(--border); border-radius: 4px; background: var(--c, var(--bg)); }
 
-#help { margin-left: auto; }
+#bar .end { display: flex; align-items: center; gap: 2px; margin-left: auto; } /* help, theme and save wrap together */
 :root[data-theme="dark"] #theme .moon, :root:not([data-theme="dark"]) #theme .sun { display: none; }
 #save { margin-left: 4px; padding: 0 14px !important; font-weight: 600 !important; transition: background .15s, color .15s; }
 #save.clean { color: var(--muted); }
@@ -121,7 +129,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 #toast.show { opacity: 1; }
 
 /* ---- Quick guide (dialog) ---- */
-#guide { width: 380px; max-width: calc(100vw - 32px); padding: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--popup); color: var(--fg); box-shadow: 0 16px 48px var(--shadow); }
+#guide { width: 380px; max-width: calc(100vw - 16px); padding: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--popup); color: var(--fg); box-shadow: 0 16px 48px var(--shadow); }
 #guide::backdrop { background: rgb(0 0 0 / .4); }
 #guide[open] { animation: g-in .18s ease-out; }
 @keyframes g-in { from { opacity: 0; transform: translateY(8px) scale(.98); } }
@@ -146,7 +154,8 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .dots button.on { width: 18px; background: var(--accent); }
 
 /* Demos: every piece loops on the same 5s clock, so percentages line up across elements */
-.demo { position: relative; height: 170px; overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); font-size: 11px; }
+/* The demos are drawn for 342px; app.js sets --demo-zoom to shrink them in a narrow window. */
+.demo { position: relative; width: 342px; height: 170px; zoom: var(--demo-zoom, 1); overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); font-size: 11px; }
 .demo * { animation-duration: 5s; animation-iteration-count: infinite; animation-timing-function: ease-in-out; animation-fill-mode: both; }
 .demo .ptr { position: absolute; top: 0; left: 0; z-index: 5; width: 18px; height: 18px; fill: var(--fg); stroke: var(--bg); stroke-width: 1.5; transform-origin: 4px 2px; filter: drop-shadow(0 1px 2px var(--shadow)); }
 .demo .chip { position: absolute; right: 12px; bottom: 12px; z-index: 4; }

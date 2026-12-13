@@ -783,6 +783,11 @@ grid.addEventListener('scroll', () => {
   if (!frame) frame = requestAnimationFrame(() => { frame = 0; render(); });
 });
 addEventListener('resize', render);
+// The toolbar wraps to a second row when the window is narrow: the grid and the list start below it.
+new ResizeObserver(() => {
+  document.documentElement.style.setProperty('--bar', $('bar').offsetHeight + 'px');
+  render();
+}).observe($('bar'));
 
 // ---- Quick guide: a dialog with one animated slide per feature ----
 const guide = $('guide'), slides = [...guide.querySelectorAll('.slide')], dots = guide.querySelector('.dots');
@@ -807,7 +812,14 @@ function openGuide() {
   menu.hidden = palette.hidden = true;
   showSlide(0);
   guide.showModal();
+  fitDemos();
 }
+// The demos are drawn 342px wide; in a narrower window they shrink to fit instead of being cut off.
+function fitDemos() {
+  const w = slides[slide].clientWidth;
+  if (w) guide.style.setProperty('--demo-zoom', Math.min(1, w / 342));
+}
+addEventListener('resize', () => { if (guide.open) fitDemos(); });
 $('guidePrev').addEventListener('click', () => showSlide(slide - 1));
 $('guideNext').addEventListener('click', () => slide === slides.length - 1 ? guide.close() : showSlide(slide + 1));
 guide.addEventListener('keydown', e => {
